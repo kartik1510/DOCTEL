@@ -61,7 +61,7 @@ jobs:
 
       - name: Extract metadata for API
         id: meta-api
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ secrets.DOCKER_REGISTRY }}/docintel/api
           tags: |
@@ -90,7 +90,7 @@ jobs:
 
       - name: Extract metadata for Web
         id: meta-web
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ secrets.DOCKER_REGISTRY }}/docintel/web
           tags: |
@@ -119,7 +119,7 @@ jobs:
 
       - name: Extract metadata for Workers
         id: meta-worker
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ secrets.DOCKER_REGISTRY }}/docintel/workers
           tags: |
@@ -148,7 +148,7 @@ jobs:
 
       - name: Extract metadata for MCP
         id: meta-mcp
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ secrets.DOCKER_REGISTRY }}/docintel/mcp
           tags: |
