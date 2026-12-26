@@ -281,7 +281,7 @@ jobs:
           aws eks update-kubeconfig --name docintel-staging --region us-east-1
 
       - name: Install Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@v5
         with:
           version: 'v3.15.0'
 
@@ -333,7 +333,7 @@ jobs:
           aws eks update-kubeconfig --name docintel-production --region us-east-1
 
       - name: Install Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@v5
         with:
           version: 'v3.15.0'
 
