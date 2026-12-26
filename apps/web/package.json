@@ -59,7 +59,7 @@
     "@vitejs/plugin-react": "^4.3.2",
     "@testing-library/react": "^16.0.1",
     "@testing-library/jest-dom": "^6.5.0",
-    "jsdom": "^25.0.1",
+    "jsdom": "^31.3.0",
     "@playwright/test": "^1.48.0"
   }
 }
