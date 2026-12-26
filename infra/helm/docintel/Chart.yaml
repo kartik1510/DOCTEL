@@ -1,0 +1,39 @@
+apiVersion: v2
+name: docintel
+description: Enterprise document intelligence platform
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+- document-intelligence
+- knowledge-management
+- ai
+- enterprise
+maintainers:
+- name: DocIntel Team
+  email: team@docintel.com
+home: https://github.com/docintel/docintel
+sources:
+- https://github.com/docintel/docintel
+icon: https://raw.githubusercontent.com/docintel/docintel/main/docs/assets/logo.png
+dependencies:
+- name: postgresql
+  version: 12.x.x
+  repository: https://charts.bitnami.com/bitnami
+  condition: postgresql.enabled
+- name: redis
+  version: 17.x.x
+  repository: https://charts.bitnami.com/bitnami
+  condition: redis.enabled
+- name: minio
+  version: 12.x.x
+  repository: https://charts.bitnami.com/bitnami
+  condition: minio.enabled
+- name: grafana
+  version: 7.x.x
+  repository: https://charts.bitnami.com/bitnami
+  condition: grafana.enabled
+- name: prometheus
+  version: 20.x.x
+  repository: https://charts.bitnami.com/bitnami
+  condition: prometheus.enabled

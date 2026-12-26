@@ -1,0 +1,2 @@
+# Static assets served at `/` are placed here. Empty for now;
+# `next build` requires this directory to exist.

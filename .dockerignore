@@ -1,0 +1,62 @@
+# DocIntel — Docker build context exclusions
+# Keep the build context small and avoid permission issues with host data dirs.
+
+# Local data volumes (mounted at runtime, never needed in build context)
+data/
+data.legacy*/
+data.legacy-*/
+
+# Version control
+.git/
+.gitignore
+.gitattributes
+
+# Python caches and virtual envs
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+*.egg-info/
+
+# Node / pnpm
+node_modules/
+.pnpm-store/
+
+# Test outputs
+.coverage
+htmlcov/
+coverage/
+*.log
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker / compose
+docker-compose.yml
+Dockerfile*
+.dockerignore
+
+# CI / docs (not needed for image builds)
+.github/
+docs/
+phases/
+*.md
+!apps/*/README.md
+!packages/*/README.md
+
+# Build artefacts that should be created inside the builder stage
+dist/
+build/
+.next/
+.turbo/
+*.tsbuildinfo

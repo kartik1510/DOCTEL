@@ -1,0 +1,263 @@
+# DocIntel — Security scanning workflow
+# Comprehensive security scanning including SAST, DAST, dependency scanning
+
+name: Security Scan
+
+on:
+  schedule:
+    - cron: '0 2 * * *'  # Daily at 2 AM UTC
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+env:
+  POETRY_PLUGIN_EXPORT_VERSION: "1.8.0"
+
+jobs:
+  # =====================================================================
+  # 1. SAST scanning
+  # =====================================================================
+  sast-scan:
+    name: SAST scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Bandit (Python)
+        run: |
+          pip install bandit[toml]
+          bandit -r apps/api/src apps/workers/src apps/mcp_server/src -f json -o bandit-report.json || true
+
+      - name: Upload Bandit results
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: bandit-report.json
+
+      - name: Run ESLint security rules
+        run: |
+          pnpm install
+          cd apps/web
+          pnpm lint --format json --output-file eslint-report.json || true
+
+      - name: Upload ESLint results
+        uses: github/codeql-action/upload-sarif@v3
+        if: hashFiles('eslint-report.json') != ''
+        with:
+          sarif_file: eslint-report.json
+
+      - name: Run Semgrep
+        uses: returntocorp/semgrep-action@v1
+        with:
+          config: auto
+          sarif: true
+          output: semgrep-report.sarif
+
+      - name: Upload Semgrep results
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep-report.sarif
+
+  # =====================================================================
+  # 2. Dependency scanning
+  # =====================================================================
+  dependency-scan:
+    name: Dependency scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Trivy dependency scan
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-deps.sarif'
+          scanners: 'vuln,license'
+
+      - name: Upload Trivy dependency results
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-deps.sarif
+
+      - name: Run Snyk (Python)
+        uses: snyk/actions/python@master
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --sarif-file-output=snyk-python.sarif
+
+      - name: Upload Snyk Python results
+        uses: github/codeql-action/upload-sarif@v3
+        if: hashFiles('snyk-python.sarif') != ''
+        with:
+          sarif_file: snyk-python.sarif
+
+      - name: Run Snyk (Node.js)
+        uses: snyk/actions/node@master
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --sarif-file-output=snyk-node.sarif
+
+      - name: Upload Snyk Node.js results
+        uses: github/codeql-action/upload-sarif@v3
+        if: hashFiles('snyk-node.sarif') != ''
+        with:
+          sarif_file: snyk-node.sarif
+
+      - name: Run Safety (Python dependencies)
+        run: |
+          pip install safety
+          # Poetry 2.x split `poetry export` out into the poetry-plugin-export
+          # plugin; install it before the export calls below.
+          pip install poetry-plugin-export==${{ env.POETRY_PLUGIN_EXPORT_VERSION }}
+          cd apps/api && poetry export -f requirements.txt --without-hashes | safety check --json --output ../safety-api.json || true
+          cd ../workers && poetry export -f requirements.txt --without-hashes | safety check --json --output ../safety-workers.json || true
+          cd ../mcp_server && poetry export -f requirements.txt --without-hashes | safety check --json --output ../safety-mcp.json || true
+
+      - name: Upload Safety results
+        uses: actions/upload-artifact@v4
+        with:
+          name: safety-reports
+          path: safety-*.json
+
+  # =====================================================================
+  # 3. Secret scanning
+  # =====================================================================
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_FORMAT: sarif
+          GITLEAKS_OUTPUT: gitleaks-report.sarif
+
+      - name: Upload Gitleaks results
+        uses: github/codeql-action/upload-sarif@v3
+        if: hashFiles('gitleaks-report.sarif') != ''
+        with:
+          sarif_file: gitleaks-report.sarif
+
+      - name: Run TruffleHog
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: ./
+          base: ${{ github.event.repository.default_branch }}
+          head: HEAD
+          extra_args: --json --only-verified
+
+  # =====================================================================
+  # 4. Container scanning
+  # =====================================================================
+  container-scan:
+    name: Container scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build test images
+        run: |
+          docker build -f apps/api/Dockerfile -t docintel/api:scan .
+          docker build -f apps/web/Dockerfile -t docintel/web:scan .
+          docker build -f apps/workers/Dockerfile -t docintel/workers:scan .
+          docker build -f apps/mcp_server/Dockerfile -t docintel/mcp:scan .
+
+      - name: Run Grype vulnerability scanner
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            anchore/grype:latest \
+            docintel/api:scan \
+            --output sarif \
+            --file grype-api.sarif || true
+
+      - name: Upload Grype API results
+        uses: github/codeql-action/upload-sarif@v3
+        if: hashFiles('grype-api.sarif') != ''
+        with:
+          sarif_file: grype-api.sarif
+
+      - name: Run Grype on Web
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            anchore/grype:latest \
+            docintel/web:scan \
+            --output sarif \
+            --file grype-web.sarif || true
+
+      - name: Upload Grype Web results
+        uses: github/codeql-action/upload-sarif@v3
+        if: hashFiles('grype-web.sarif') != ''
+        with:
+          sarif_file: grype-web.sarif
+
+      - name: Run Docker Scout
+        run: |
+          docker scout cves --format sarif --output scout-report.sarif docintel/api:scan || true
+
+      - name: Upload Docker Scout results
+        uses: github/codeql-action/upload-sarif@v3
+        if: hashFiles('scout-report.sarif') != ''
+        with:
+          sarif_file: scout-report.sarif
+
+  # =====================================================================
+  # 5. Security summary
+  # =====================================================================
+  security-summary:
+    name: Security summary
+    runs-on: ubuntu-latest
+    needs: [sast-scan, dependency-scan, secret-scan, container-scan]
+    if: always()
+    steps:
+      - name: Generate security summary
+        run: |
+          echo "# Security Scan Summary" > security-summary.md
+          echo "" >> security-summary.md
+          echo "## SAST Scan" >> security-summary.md
+          echo "- Status: ${{ needs.sast-scan.result }}" >> security-summary.md
+          echo "" >> security-summary.md
+          echo "## Dependency Scan" >> security-summary.md
+          echo "- Status: ${{ needs.dependency-scan.result }}" >> security-summary.md
+          echo "" >> security-summary.md
+          echo "## Secret Scan" >> security-summary.md
+          echo "- Status: ${{ needs.secret-scan.result }}" >> security-summary.md
+          echo "" >> security-summary.md
+          echo "## Container Scan" >> security-summary.md
+          echo "- Status: ${{ needs.container-scan.result }}" >> security-summary.md
+
+      - name: Comment PR with security summary
+        uses: actions/github-script@v7
+        if: github.event_name == 'pull_request'
+        with:
+          script: |
+            const fs = require('fs');
+            const summary = fs.readFileSync('security-summary.md', 'utf8');
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: summary
+            });

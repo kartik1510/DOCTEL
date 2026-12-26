@@ -1,0 +1,47 @@
+# DocIntel Kubernetes Namespace
+# Implements namespace isolation for multi-tenant environments
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: docintel
+  labels:
+    name: docintel
+    app: docintel
+    environment: production
+---
+# Resource quotas for namespace
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: compute-resources
+  namespace: docintel
+spec:
+  hard:
+    requests.cpu: "10"
+    requests.memory: 20Gi
+    limits.cpu: "20"
+    limits.memory: 40Gi
+    persistentvolumeclaims: "10"
+---
+# Limit ranges for namespace
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-limits
+  namespace: docintel
+spec:
+  limits:
+  - default:
+      cpu: 500m
+      memory: 512Mi
+    defaultRequest:
+      cpu: 100m
+      memory: 128Mi
+    type: Container
+  - max:
+      cpu: "4"
+      memory: 4Gi
+    min:
+      cpu: 100m
+      memory: 128Mi
+    type: Container

@@ -1,0 +1,75 @@
+# DocIntel — OpenTelemetry Collector configuration
+# Implements MTS §8 (Observability) — OTLP ingestion + export to backend.
+
+extensions:
+  # Health-check extension exposes ``/status`` on TCP/13133. The endpoint
+  # is consumed by external monitoring (Prometheus blackbox, Kubernetes
+  # liveness/readiness probes, CI health smoke). The Docker HEALTHCHECK
+  # itself cannot use ``curl`` / ``wget`` because the contrib image is
+  # distroless — see docker-compose.yml for the alternative.
+  health_check:
+    endpoint: 0.0.0.0:13133
+    check_collector_pipeline:
+      enabled: false
+    path: /
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    timeout: 10s
+    send_batch_size: 8192
+
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+
+  resourcedetection:
+    detectors: [env, system, docker]
+
+  attributes:
+    actions:
+      - key: deployment.environment
+        value: ${env:APP_ENV}
+        action: insert
+
+exporters:
+  # In dev: console output for inspection. In prod: replace with OTLP/HTTP exporter.
+  debug:
+    verbosity: detailed
+    sampling_initial: 5
+    sampling_thereafter: 200
+
+  # Placeholder for prod: send to your OTel collector / vendor.
+  otlphttp:
+    endpoint: ${env:OTEL_EXPORTER_HTTP_ENDPOINT}
+    tls:
+      insecure: true
+
+service:
+  telemetry:
+    metrics:
+      level: detailed
+  # Extensions run alongside the pipelines; ``health_check`` must be listed
+  # here or its HTTP endpoint never binds.
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resourcedetection, attributes, batch]
+      exporters: [debug, otlphttp]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resourcedetection, attributes, batch]
+      exporters: [debug, otlphttp]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resourcedetection, attributes, batch]
+      exporters: [debug, otlphttp]

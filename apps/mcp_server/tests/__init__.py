@@ -1,0 +1,1 @@
+"""DocIntel MCP Server — test package."""

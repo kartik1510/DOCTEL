@@ -1,0 +1,94 @@
+# DocIntel ConfigMap
+# Centralized configuration for DocIntel components
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: docintel-config
+  namespace: docintel
+  labels:
+    app: docintel
+    component: config
+data:
+  # Application settings
+  APP_ENV: "production"
+  APP_LOG_LEVEL: "INFO"
+  APP_PORT: "8000"
+  APP_WEB_PORT: "3000"
+  APP_MCP_PORT: "8001"
+  APP_WORKER_PORT: "9804"
+  
+  # API Configuration
+  APP_WORKERS: "4"
+  APP_MAX_REQUESTS: "1000"
+  APP_MAX_REQUESTS_JITTER: "100"
+  APP_TIMEOUT: "30"
+  APP_KEEP_ALIVE: "2"
+  APP_LIMIT_CONCURRENCY: "1000"
+  APP_BACKLOG: "2048"
+  
+  # Web Configuration
+  NODE_OPTIONS: "--max-old-space-size=2048"
+  NEXT_TELEMETRY_DISABLED: "1"
+  
+  # Worker Configuration
+  WORKER_CONCURRENCY: "4"
+  WORKER_PREFETCH_MULTIPLIER: "4"
+  WORKER_MAX_TASKS_PER_CHILD: "1000"
+  WORKER_TASK_TIME_LIMIT: "3600"
+  WORKER_TASK_SOFT_TIME_LIMIT: "3000"
+  
+  # MCP Configuration
+  MCP_WORKERS: "2"
+  
+  # Database settings
+  DB_POOL_SIZE: "20"
+  DB_MAX_OVERFLOW: "40"
+  DB_POOL_TIMEOUT: "30"
+  DB_POOL_RECYCLE: "3600"
+  
+  # Redis settings
+  REDIS_MAX_CONNECTIONS: "50"
+  REDIS_SOCKET_TIMEOUT: "5"
+  REDIS_SOCKET_CONNECT_TIMEOUT: "5"
+  
+  # Storage settings
+  S3_MAX_POOL_CONNECTIONS: "50"
+  S3_MULTIPART_THRESHOLD: "8388608"
+  S3_MULTIPART_CHUNKSIZE: "8388608"
+  
+  # Observability settings
+  OTEL_BATCH_TIMEOUT: "5"
+  OTEL_MAX_QUEUE_SIZE: "2048"
+  OTEL_SCHEDULED_DELAY: "5000"
+---
+# Feature flags ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: feature-flags
+  namespace: docintel
+  labels:
+    app: docintel
+    component: config
+data:
+  # Feature flags
+  ENABLE_AI_PROCESSING: "true"
+  ENABLE_CONNECTORS: "true"
+  ENABLE_AGENTS: "true"
+  ENABLE_WEBHOOKS: "true"
+  ENABLE_AUDIT_LOGGING: "true"
+  ENABLE_TELEMETRY: "true"
+  ENABLE_METRICS: "true"
+  ENABLE_TRACING: "true"
+  
+  # Connector settings
+  ENABLE_GITHUB_CONNECTOR: "true"
+  ENABLE_JIRA_CONNECTOR: "true"
+  ENABLE_SLACK_CONNECTOR: "true"
+  ENABLE_DRIVE_CONNECTOR: "true"
+  ENABLE_CONFLUENCE_CONNECTOR: "true"
+  
+  # Rate limiting
+  ENABLE_RATE_LIMITING: "true"
+  DEFAULT_RATE_LIMIT: "1000"
+  RATE_LIMIT_WINDOW: "60"

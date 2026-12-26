@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "isolatedModules": true
+  },
+  "include": ["vitest.config.ts", "playwright.config.ts", "next.config.mjs", "tailwind.config.ts", "postcss.config.cjs"]
+}

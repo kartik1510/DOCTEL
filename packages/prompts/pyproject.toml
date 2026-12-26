@@ -1,0 +1,21 @@
+[project]
+name = "docintel-prompts"
+version = "0.1.0"
+description = "DocIntel versioned prompt templates"
+requires-python = ">=3.12,<3.13"
+license = { text = "Proprietary" }
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3.0,<9.0", "ruff>=0.6.0,<1.0"]
+
+[build-system]
+requires = ["poetry-core>=1.8.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.format]
+quote-style = "double"

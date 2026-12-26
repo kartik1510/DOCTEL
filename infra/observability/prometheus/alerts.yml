@@ -1,0 +1,266 @@
+# Production Alerting Rules for DocIntel
+
+groups:
+  - name: api_alerts
+    interval: 30s
+    rules:
+    # API availability
+    - alert: APIDown
+      expr: up{job="docintel-api"} == 0
+      for: 2m
+      labels:
+        severity: critical
+        team: platform
+      annotations:
+        summary: "API is down"
+        description: "API {{ $labels.instance }} has been down for more than 2 minutes."
+        runbook_url: "https://runbooks.docintel.com/api-down"
+
+    # API response time
+    - alert: APIHighLatency
+      expr: http_request_duration_seconds{job="docintel-api", quantile="0.99"} > 1
+      for: 5m
+      labels:
+        severity: warning
+        team: platform
+      annotations:
+        summary: "API high latency detected"
+        description: "API {{ $labels.instance }} has 99th percentile latency of {{ $value }}s for more than 5 minutes."
+
+    # API error rate
+    - alert: APIHighErrorRate
+      expr: rate(http_requests_total{job="docintel-api",status=~"5.."}[5m]) / rate(http_requests_total{job="docintel-api"}[5m]) > 0.05
+      for: 5m
+      labels:
+        severity: critical
+        team: platform
+      annotations:
+        summary: "API high error rate"
+        description: "API error rate is {{ $value | humanizePercentage }} for more than 5 minutes."
+
+    # API memory usage
+    - alert: APIMemoryUsageHigh
+      expr: container_memory_usage_bytes{job="docintel-api"} / container_spec_memory_limit_bytes{job="docintel-api"} > 0.9
+      for: 10m
+      labels:
+        severity: warning
+        team: platform
+      annotations:
+        summary: "API memory usage high"
+        description: "API {{ $labels.instance }} memory usage is {{ $value | humanizePercentage }} of limit."
+
+  - name: web_alerts
+    interval: 30s
+    rules:
+    # Web availability
+    - alert: WebDown
+      expr: up{job="docintel-web"} == 0
+      for: 2m
+      labels:
+        severity: critical
+        team: frontend
+      annotations:
+        summary: "Web application is down"
+        description: "Web {{ $labels.instance }} has been down for more than 2 minutes."
+
+    # Web error rate
+    - alert: WebHighErrorRate
+      expr: rate(http_requests_total{job="docintel-web",status=~"5.."}[5m]) / rate(http_requests_total{job="docintel-web"}[5m]) > 0.05
+      for: 5m
+      labels:
+        severity: critical
+        team: frontend
+      annotations:
+        summary: "Web high error rate"
+        description: "Web error rate is {{ $value | humanizePercentage }} for more than 5 minutes."
+
+  - name: worker_alerts
+    interval: 30s
+    rules:
+    # Worker availability
+    - alert: WorkerDown
+      expr: up{job="docintel-workers"} == 0
+      for: 5m
+      labels:
+        severity: warning
+        team: platform
+      annotations:
+        summary: "Worker is down"
+        description: "Worker {{ $labels.instance }} has been down for more than 5 minutes."
+
+    # Worker queue backlog
+    - alert: WorkerQueueBacklog
+      expr: celery_queue_length > 1000
+      for: 15m
+      labels:
+        severity: warning
+        team: platform
+      annotations:
+        summary: "Worker queue backlog high"
+        description: "Worker queue has {{ $value }} tasks pending for more than 15 minutes."
+
+    # Worker task failure rate
+    - alert: WorkerHighFailureRate
+      expr: rate(celery_task_failed_total[5m]) / rate(celery_task_received_total[5m]) > 0.1
+      for: 10m
+      labels:
+        severity: critical
+        team: platform
+      annotations:
+        summary: "Worker high failure rate"
+        description: "Worker task failure rate is {{ $value | humanizePercentage }} for more than 10 minutes."
+
+  - name: database_alerts
+    interval: 30s
+    rules:
+    # Database availability
+    - alert: DatabaseDown
+      expr: pg_up{job="postgresql"} == 0
+      for: 2m
+      labels:
+        severity: critical
+        team: database
+      annotations:
+        summary: "Database is down"
+        description: "PostgreSQL {{ $labels.instance }} has been down for more than 2 minutes."
+
+    # Database connection pool exhaustion
+    - alert: DatabaseConnectionPoolExhausted
+      expr: pg_stat_activity_count / pg_settings_max_connections > 0.9
+      for: 5m
+      labels:
+        severity: critical
+        team: database
+      annotations:
+        summary: "Database connection pool nearly exhausted"
+        description: "Database connection usage is {{ $value | humanizePercentage }}."
+
+    # Database replication lag
+    - alert: DatabaseReplicationLagHigh
+      expr: pg_replication_lag_seconds > 30
+      for: 5m
+      labels:
+        severity: warning
+        team: database
+      annotations:
+        summary: "Database replication lag high"
+        description: "Replication lag is {{ $value }}s for more than 5 minutes."
+
+  - name: redis_alerts
+    interval: 30s
+    rules:
+    # Redis availability
+    - alert: RedisDown
+      expr: up{job="redis"} == 0
+      for: 2m
+      labels:
+        severity: critical
+        team: platform
+      annotations:
+        summary: "Redis is down"
+        description: "Redis {{ $labels.instance }} has been down for more than 2 minutes."
+
+    # Redis memory usage
+    - alert: RedisMemoryUsageHigh
+      expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.9
+      for: 5m
+      labels:
+        severity: warning
+        team: platform
+      annotations:
+        summary: "Redis memory usage high"
+        description: "Redis memory usage is {{ $value | humanizePercentage }}."
+
+  - name: kubernetes_alerts
+    interval: 30s
+    rules:
+    # Pod crash looping
+    - alert: PodCrashLooping
+      expr: rate(kube_pod_container_status_restarts_total[15m]) > 0
+      for: 15m
+      labels:
+        severity: critical
+        team: platform
+      annotations:
+        summary: "Pod crash looping"
+        description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} is crash looping."
+
+    # Pod not ready
+    - alert: PodNotReady
+      expr: kube_pod_status_ready{condition="false"} == 1
+      for: 10m
+      labels:
+        severity: warning
+        team: platform
+      annotations:
+        summary: "Pod not ready"
+        description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has been not ready for more than 10 minutes."
+
+    # Node CPU usage
+    - alert: NodeCPUUsageHigh
+      expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+      for: 10m
+      labels:
+        severity: warning
+        team: platform
+      annotations:
+        summary: "Node CPU usage high"
+        description: "Node {{ $labels.instance }} CPU usage is {{ $value }}%."
+
+    # Node memory usage
+    - alert: NodeMemoryUsageHigh
+      expr: 100 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100) > 90
+      for: 10m
+      labels:
+        severity: warning
+        team: platform
+      annotations:
+        summary: "Node memory usage high"
+        description: "Node {{ $labels.instance }} memory usage is {{ $value }}%."
+
+    # Disk space low
+    - alert: DiskSpaceLow
+      expr: (node_filesystem_avail_bytes / node_filesystem_size_bytes) < 0.1
+      for: 15m
+      labels:
+        severity: warning
+        team: platform
+      annotations:
+        summary: "Disk space low"
+        description: "Disk space on {{ $labels.instance }} is {{ $value | humanizePercentage }} available."
+
+  - name: business_alerts
+    interval: 60s
+    rules:
+    # High document processing latency
+    - alert: DocumentProcessingLatencyHigh
+      expr: histogram_quantile(0.99, rate(docintel_document_processing_duration_seconds_bucket[5m])) > 300
+      for: 15m
+      labels:
+        severity: warning
+        team: platform
+      annotations:
+        summary: "Document processing latency high"
+        description: "99th percentile document processing latency is {{ $value }}s."
+
+    # Low AI service availability
+    - alert: AIServiceLowAvailability
+      expr: rate(ai_requests_total{status="success"}[5m]) / rate(ai_requests_total[5m]) < 0.95
+      for: 10m
+      labels:
+        severity: warning
+        team: platform
+      annotations:
+        summary: "AI service availability low"
+        description: "AI service success rate is {{ $value | humanizePercentage }}."
+
+    # Connector sync failures
+    - alert: ConnectorSyncHighFailureRate
+      expr: rate(connector_sync_failures_total[10m]) / rate(connector_sync_attempts_total[10m]) > 0.2
+      for: 20m
+      labels:
+        severity: warning
+        team: platform
+      annotations:
+        summary: "Connector sync high failure rate"
+        description: "Connector sync failure rate is {{ $value | humanizePercentage }}."

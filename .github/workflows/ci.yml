@@ -1,0 +1,317 @@
+# DocIntel — CI workflow
+# Implements MTS §7 (Testing Strategy) and Phase 6 §8 (CI/CD Development Flow).
+#
+# Pipeline (per PR to main):
+#   1. Lint (ruff, eslint, prettier)
+#   2. Type-check (mypy, tsc)
+#   3. Unit tests (pytest, vitest)
+#   4. Integration tests (postgres + redis via docker compose)
+#   5. Security scan (trivy, codeql, gitleaks)
+#   6. Build images
+#   7. OpenAPI diff
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "20"
+  POETRY_VERSION: "2.4.1"
+  POETRY_PLUGIN_EXPORT_VERSION: "1.8.0"
+  PNPM_VERSION: "9.12.0"
+
+jobs:
+  # =====================================================================
+  # 1. Lint
+  # =====================================================================
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Poetry
+        run: |
+          curl -sSL https://install.python-poetry.org | python3 -
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          pip install poetry-plugin-export==${{ env.POETRY_PLUGIN_EXPORT_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          cd apps/api && poetry install --no-interaction
+          cd ../../apps/workers && poetry install --no-interaction
+          cd ../../apps/mcp_server && poetry install --no-interaction
+
+      - name: Ruff (check)
+        run: |
+          cd apps/api && poetry run ruff check .
+          cd ../../apps/workers && poetry run ruff check .
+          cd ../../apps/mcp_server && poetry run ruff check .
+
+      - name: Ruff (format check)
+        run: |
+          cd apps/api && poetry run ruff format --check .
+          cd ../../apps/workers && poetry run ruff format --check .
+          cd ../../apps/mcp_server && poetry run ruff format --check .
+
+      - name: ESLint
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - run: pnpm install --frozen-lockfile
+      - run: cd apps/web && pnpm lint
+
+  # =====================================================================
+  # 2. Type-check
+  # =====================================================================
+  typecheck:
+    name: Type-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install Poetry
+        run: |
+          curl -sSL https://install.python-poetry.org | python3 -
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          pip install poetry-plugin-export==${{ env.POETRY_PLUGIN_EXPORT_VERSION }}
+      - run: |
+          cd apps/api && poetry install --no-interaction
+          cd ../../apps/workers && poetry install --no-interaction
+          cd ../../apps/mcp_server && poetry install --no-interaction
+      - run: |
+          cd apps/api && poetry run mypy src
+          cd ../../apps/workers && poetry run mypy src
+          cd ../../apps/mcp_server && poetry run mypy src
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - run: pnpm install --frozen-lockfile
+      - run: cd apps/web && pnpm typecheck
+
+  # =====================================================================
+  # 3. Unit tests (Python)
+  # =====================================================================
+  test-python:
+    name: Python unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: docintel
+          POSTGRES_PASSWORD: docintel
+          POSTGRES_DB: docintel_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U docintel"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      APP_ENV: test
+      APP_DB_URL: postgresql+asyncpg://docintel:docintel@localhost:5432/docintel_test
+      APP_REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install Poetry
+        run: |
+          curl -sSL https://install.python-poetry.org | python3 -
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          pip install poetry-plugin-export==${{ env.POETRY_PLUGIN_EXPORT_VERSION }}
+      - run: |
+          cd apps/api && poetry install --no-interaction
+          cd ../../apps/workers && poetry install --no-interaction
+          cd ../../apps/mcp_server && poetry install --no-interaction
+      - name: API tests
+        run: cd apps/api && poetry run pytest tests/unit tests/modules tests/security -v --tb=short --junitxml=api-junit.xml
+      - name: Worker tests
+        run: cd apps/workers && poetry run pytest tests -v --tb=short --junitxml=worker-junit.xml
+      - name: MCP tests
+        run: cd apps/mcp_server && poetry run pytest tests -v --tb=short --junitxml=mcp-junit.xml
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-junit
+          path: "**/*junit.xml"
+
+  # =====================================================================
+  # 4. Frontend tests
+  # =====================================================================
+  test-web:
+    name: Web tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - run: pnpm install --frozen-lockfile
+      - run: cd apps/web && pnpm test:unit --run --reporter=junit --outputFile=web-junit.xml
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-junit
+          path: "apps/web/web-junit.xml"
+
+  # =====================================================================
+  # 5. Security scan
+  # =====================================================================
+  security:
+    name: Security scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: sarif
+          output: trivy-results.sarif
+
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-results.sarif
+
+      - name: CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: python, javascript, typescript
+          queries: security-extended,security-and-quality
+      - uses: github/codeql-action/analyze@v3
+
+      - name: Dependency check
+        run: |
+          pip install safety
+          cd apps/api && poetry export -f requirements.txt --without-hashes | safety check --stdin
+          cd ../workers && poetry export -f requirements.txt --without-hashes | safety check --stdin
+          cd ../mcp_server && poetry export -f requirements.txt --without-hashes | safety check --stdin
+
+      - name: NPM audit
+        run: pnpm audit --audit-level high
+
+  # =====================================================================
+  # 6. OpenAPI diff (gate on public surface changes)
+  # =====================================================================
+  openapi-diff:
+    name: OpenAPI diff
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install Poetry
+        run: |
+          curl -sSL https://install.python-poetry.org | python3 -
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          pip install poetry-plugin-export==${{ env.POETRY_PLUGIN_EXPORT_VERSION }}
+      - run: cd apps/api && poetry install --no-interaction
+      - name: Generate OpenAPI
+        run: cd apps/api && poetry run python -m docintel_api.scripts.export_openapi --output /tmp/openapi-new.json
+      - name: Compare with base
+        run: |
+          git fetch origin main --depth=1
+          git show origin/main:docs/api/openapi.json > /tmp/openapi-base.json 2>/dev/null || cp /tmp/openapi-new.json /tmp/openapi-base.json
+          diff -u /tmp/openapi-base.json /tmp/openapi-new.json || echo "::warning::OpenAPI has changed; update docs/api/openapi.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi-spec
+          path: /tmp/openapi-new.json
+
+  # =====================================================================
+  # 7. Build images (sanity check)
+  # =====================================================================
+  build:
+    name: Build images
+    runs-on: ubuntu-latest
+    needs: [lint, typecheck, test-python, test-web]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build api image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          tags: docintel/api:ci-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          load: true
+      - name: Build worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/workers/Dockerfile
+          tags: docintel/worker:ci-${{ github.sha }}
+          load: true
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          tags: docintel/web:ci-${{ github.sha }}
+          load: true

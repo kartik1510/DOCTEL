@@ -1,0 +1,65 @@
+# DocIntel — CODEOWNERS
+# Every PR must be reviewed by at least one listed owner for each path.
+# Default reviewer per area; can be overridden in GitHub UI.
+
+# Global default
+*                       @docintel/tech-leads
+
+# Foundation
+/apps/api/src/docintel_api/kernel/  @docintel/tech-leads
+/apps/api/src/docintel_api/kernel/db/  @docintel/tech-leads
+
+# Modules
+/apps/api/src/docintel_api/modules/identity/    @docintel/backend-team
+/apps/api/src/docintel_api/modules/orgs/        @docintel/backend-team
+/apps/api/src/docintel_api/modules/rbac/        @docintel/backend-team
+/apps/api/src/docintel_api/modules/audit/       @docintel/backend-team
+/apps/api/src/docintel_api/modules/documents/   @docintel/backend-team
+/apps/api/src/docintel_api/modules/ingest/      @docintel/backend-team
+/apps/api/src/docintel_api/modules/connectors/  @docintel/backend-team
+/apps/api/src/docintel_api/modules/notifications/ @docintel/backend-team
+/apps/api/src/docintel_api/modules/webhooks/    @docintel/backend-team
+/apps/api/src/docintel_api/modules/analytics/   @docintel/backend-team
+/apps/api/src/docintel_api/modules/settings/    @docintel/backend-team
+/apps/api/src/docintel_api/modules/jobs/        @docintel/backend-team @docintel/platform-team
+/apps/api/src/docintel_api/modules/api_keys/    @docintel/backend-team
+
+# AI/RAG/Chat
+/apps/api/src/docintel_api/modules/search/      @docintel/ai-team
+/apps/api/src/docintel_api/modules/chat/        @docintel/ai-team @docintel/backend-team
+/apps/api/src/docintel_api/modules/ai/          @docintel/ai-team
+
+# Workers
+/apps/workers/                              @docintel/backend-team @docintel/platform-team
+
+# MCP server
+/apps/mcp_server/                           @docintel/tech-leads
+
+# Frontend
+/apps/web/                                  @docintel/frontend-team
+/apps/web/src/app/                          @docintel/frontend-team
+/apps/web/src/components/                   @docintel/frontend-team
+
+# Infrastructure
+/infra/                                     @docintel/platform-team
+/.github/workflows/                         @docintel/platform-team @docintel/tech-leads
+
+# Shared packages
+/packages/eval/                             @docintel/ai-team
+/packages/prompts/                          @docintel/ai-team
+/packages/shared_types/                     @docintel/backend-team
+/packages/sdk_python/                       @docintel/backend-team
+/packages/sdk_ts/                           @docintel/frontend-team
+
+# Documentation
+/docs/adr/                                  @docintel/tech-leads
+/docs/runbooks/                             @docintel/platform-team
+/docs/security/                             @docintel/tech-leads
+/phases/                                    @docintel/tech-leads
+
+# CI / scripts
+/scripts/                                   @docintel/platform-team
+/Makefile                                   @docintel/platform-team
+/docker-compose.yml                         @docintel/platform-team
+/pyproject.toml                             @docintel/platform-team
+/package.json                               @docintel/platform-team

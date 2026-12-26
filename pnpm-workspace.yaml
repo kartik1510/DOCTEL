@@ -1,0 +1,6 @@
+packages:
+  - "apps/web"
+  - "apps/*/web"
+  - "packages/*"
+  - "packages/sdk_ts"
+  - "packages/shared_types/ts"

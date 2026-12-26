@@ -1,0 +1,150 @@
+# DocIntel API Service
+# Internal service for API access within the cluster
+apiVersion: v1
+kind: Service
+metadata:
+  name: docintel-api
+  namespace: docintel
+  labels:
+    app: docintel
+    component: api
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8000
+    targetPort: 8000
+    protocol: TCP
+    name: http
+  selector:
+    app: docintel
+    component: api
+---
+# DocIntel Web Service
+# Internal service for Web access within the cluster
+apiVersion: v1
+kind: Service
+metadata:
+  name: docintel-web
+  namespace: docintel
+  labels:
+    app: docintel
+    component: web
+spec:
+  type: ClusterIP
+  ports:
+  - port: 3000
+    targetPort: 3000
+    protocol: TCP
+    name: http
+  selector:
+    app: docintel
+    component: web
+---
+# DocIntel Worker Service
+# Internal service for Worker access within the cluster
+apiVersion: v1
+kind: Service
+metadata:
+  name: docintel-worker
+  namespace: docintel
+  labels:
+    app: docintel
+    component: worker
+spec:
+  type: ClusterIP
+  ports:
+  - port: 9804
+    targetPort: 9804
+    protocol: TCP
+    name: http
+  selector:
+    app: docintel
+    component: worker
+---
+# DocIntel MCP Server Service
+# Internal service for MCP Server access within the cluster
+apiVersion: v1
+kind: Service
+metadata:
+  name: docintel-mcp
+  namespace: docintel
+  labels:
+    app: docintel
+    component: mcp
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8001
+    targetPort: 8001
+    protocol: TCP
+    name: http
+  selector:
+    app: docintel
+    component: mcp
+---
+# DocIntel PostgreSQL Service
+# Internal service for PostgreSQL access
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-service
+  namespace: docintel
+  labels:
+    app: docintel
+    component: postgres
+spec:
+  type: ClusterIP
+  ports:
+  - port: 5432
+    targetPort: 5432
+    protocol: TCP
+    name: postgres
+  selector:
+    app: docintel
+    component: postgres
+---
+# DocIntel Redis Service
+# Internal service for Redis access
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-service
+  namespace: docintel
+  labels:
+    app: docintel
+    component: redis
+spec:
+  type: ClusterIP
+  ports:
+  - port: 6379
+    targetPort: 6379
+    protocol: TCP
+    name: redis
+  selector:
+    app: docintel
+    component: redis
+---
+# DocIntel MinIO Service
+# Internal service for MinIO access
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio-service
+  namespace: docintel
+  labels:
+    app: docintel
+    component: minio
+spec:
+  type: ClusterIP
+  ports:
+  - port: 9000
+    targetPort: 9000
+    protocol: TCP
+    name: minio
+  - port: 9001
+    targetPort: 9001
+    protocol: TCP
+    name: minio-console
+  selector:
+    app: docintel
+    component: minio

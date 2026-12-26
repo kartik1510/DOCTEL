@@ -1,0 +1,244 @@
+# Default values for DocIntel
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  storageClass: "gp3"
+
+# Application configuration
+app:
+  env: production
+  logLevel: INFO
+  replicaCount:
+    api: 3
+    web: 2
+    worker: 2
+    mcp: 1
+  image:
+    repository: docintel
+    pullPolicy: Always
+    tag: "1.0.0"
+
+# API configuration
+api:
+  name: api
+  port: 8000
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 1Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  nodeSelector: {}
+  tolerations: []
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+            - key: app
+              operator: In
+              values:
+              - docintel
+            - key: component
+              operator: In
+              values:
+              - api
+          topologyKey: kubernetes.io/hostname
+
+# Web configuration
+web:
+  name: web
+  port: 3000
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+
+# Worker configuration
+worker:
+  name: worker
+  port: 9804
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 1Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 15
+    targetCPUUtilizationPercentage: 75
+    targetMemoryUtilizationPercentage: 85
+
+# MCP Server configuration
+mcp:
+  name: mcp
+  port: 8001
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# Database configuration
+postgresql:
+  enabled: true
+  auth:
+    username: docintel
+    database: docintel
+    password: "CHANGE_ME_DB_PASSWORD"
+  primary:
+    persistence:
+      enabled: true
+      size: 20Gi
+      storageClass: gp3
+    resources:
+      requests:
+        cpu: 500m
+        memory: 512Mi
+      limits:
+        cpu: 2000m
+        memory: 2Gi
+  metrics:
+    enabled: true
+
+# Redis configuration
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    password: "CHANGE_ME_REDIS_PASSWORD"
+  master:
+    persistence:
+      enabled: true
+      size: 5Gi
+      storageClass: gp3
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+
+# MinIO configuration
+minio:
+  enabled: true
+  auth:
+    rootUser: docintel
+    rootPassword: "CHANGE_ME_MINIO_PASSWORD"
+  persistence:
+    size: 50Gi
+    storageClass: gp3
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 512Mi
+  defaultBuckets: "docintel-raw,docintel-parsed,docintel-previews"
+
+# Ingress configuration
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  hosts:
+    - host: api.docintel.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: docintel-api
+    - host: app.docintel.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: docintel-web
+  tls:
+    - secretName: docintel-tls
+      hosts:
+        - api.docintel.com
+        - app.docintel.com
+
+# Monitoring configuration
+prometheus:
+  enabled: true
+  persistence:
+    size: 20Gi
+    storageClass: gp3
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+grafana:
+  enabled: true
+  persistence:
+    size: 5Gi
+    storageClass: gp3
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  adminPassword: "CHANGE_ME_GRAFANA_PASSWORD"
+
+# Security configuration
+security:
+  networkPolicy:
+    enabled: true
+  podSecurityPolicy:
+    enabled: false
+  serviceAccount:
+    create: true
+
+# Service configuration
+service:
+  type: ClusterIP
+  annotations: {}
+
+# Resource limits
+limits:
+  cpu: "20"
+  memory: 40Gi
+
+# Feature flags
+features:
+  aiProcessing: true
+  connectors: true
+  agents: true
+  webhooks: true
+  auditLogging: true
+  telemetry: true
+  metrics: true
+  tracing: true

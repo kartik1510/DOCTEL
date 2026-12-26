@@ -1,0 +1,157 @@
+# DocIntel — optional connector contract sandbox for local development.
+# Returns canned HTTP responses only; it does not emulate OAuth or webhooks.
+
+openapi: 3.0.3
+info:
+  title: DocIntel Mock Connectors
+  description: Optional canned responses for connector-client development.
+  version: 0.2.0
+
+servers:
+  - url: http://localhost:4010
+
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        "200":
+          description: mock server health
+          content:
+            application/json:
+              example:
+                status: healthy
+
+  /github/repos:
+    get:
+      operationId: github.listRepos
+      responses:
+        "200":
+          description: list of mock repositories
+          content:
+            application/json:
+              example:
+                - id: 1
+                  name: ekos-dev
+                  full_name: acme/ekos-dev
+                  default_branch: main
+                  private: false
+                  permissions: { push: true, pull: true, admin: true }
+                - id: 2
+                  name: ekos-api
+                  full_name: acme/ekos-api
+                  default_branch: main
+                  private: true
+                  permissions: { push: true, pull: true, admin: false }
+
+  /github/repos/{owner}/{repo}/contents/{path}:
+    get:
+      operationId: github.getContents
+      parameters:
+        - name: owner
+          in: path
+          required: true
+          schema: { type: string }
+        - name: repo
+          in: path
+          required: true
+          schema: { type: string }
+        - name: path
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: file or directory contents
+          content:
+            application/json:
+              example:
+                name: auth-service.ts
+                path: src/auth-service.ts
+                sha: abc123
+                type: file
+                content: |
+                  export async function login(user) { /* stub */ }
+                  export async function refresh(token) { /* stub */ }
+
+  /jira/search:
+    post:
+      operationId: jira.search
+      responses:
+        "200":
+          description: search issues
+          content:
+            application/json:
+              example:
+                issues:
+                  - id: "10001"
+                    key: "ENG-123"
+                    fields:
+                      summary: "Add JWT refresh rotation"
+                      description: "Rotate refresh tokens on every use."
+                      status: { name: "In Progress" }
+                      updated: "2026-06-15T10:00:00Z"
+
+  /slack/channels:
+    get:
+      operationId: slack.listChannels
+      responses:
+        "200":
+          description: list channels
+          content:
+            application/json:
+              example:
+                ok: true
+                channels:
+                  - id: "C123"
+                    name: "eng-decisions"
+                    is_member: true
+
+  /slack/channels/{id}/messages:
+    get:
+      operationId: slack.channelHistory
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: message history
+          content:
+            application/json:
+              example:
+                ok: true
+                messages:
+                  - ts: "1718300000.000100"
+                    text: "We decided to use Redis for caching"
+                    user: "U001"
+
+  /drive/files:
+    get:
+      operationId: drive.listFiles
+      responses:
+        "200":
+          description: list files
+          content:
+            application/json:
+              example:
+                files:
+                  - id: "file_abc"
+                    name: "Q3 Spec.md"
+                    mimeType: "application/vnd.google-apps.document"
+                    modifiedTime: "2026-06-10T12:00:00Z"
+
+  /confluence/spaces:
+    get:
+      operationId: confluence.listSpaces
+      responses:
+        "200":
+          description: list spaces
+          content:
+            application/json:
+              example:
+                results:
+                  - key: "ENG"
+                    name: "Engineering"
+                    type: "global"

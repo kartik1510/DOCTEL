@@ -1,0 +1,72 @@
+# DocIntel MCP Server — pyproject.toml
+# Implements MTS §2.5 + Phase 7 §2.8 (inbound MCP).
+
+[project]
+name = "docintel-mcp-server"
+version = "0.1.0"
+description = "DocIntel — Inbound MCP server (advertises EKOS as MCP tools/resources)."
+requires-python = ">=3.12,<3.13"
+license = { text = "Proprietary" }
+readme = "README.md"
+
+dependencies = [
+    "fastapi>=0.115.0,<1.0",
+    "uvicorn[standard]>=0.32.0,<1.0",
+    "pydantic>=2.9.0,<3.0",
+    "pydantic-settings>=2.6.0,<3.0",
+    "httpx>=0.27.0,<1.0",
+    "structlog>=24.4.0,<25.0",
+    "prometheus-client>=0.21.0,<1.0",
+    "pyjwt[crypto]>=2.9.0,<3.0",
+    # orjson is required by FastAPI's ORJSONResponse (used in main.py).
+    "orjson>=3.10.0,<4.0",
+    # docintel-types is a local path dep — name declared above, source below.
+    "docintel-types>=0.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0,<9.0",
+    "pytest-asyncio>=0.24.0,<1.0",
+    "ruff>=0.6.0,<1.0",
+    "mypy>=1.11.0,<2.0",
+]
+
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+name = "docintel-mcp-server"
+version = "0.1.0"
+description = "DocIntel — Inbound MCP server"
+packages = [{ include = "docintel_mcp", from = "src" }]
+
+[tool.poetry.dependencies]
+# Local path deps (Poetry 2.x rejects file:// URIs on Linux; use path sources here).
+docintel-types = { path = "../../packages/shared_types/python", develop = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "C4", "UP", "SIM", "TCH", "RUF", "PT", "ASYNC", "S", "PIE", "RET"]
+ignore = ["E501", "B008", "S101", "S104", "S105", "S106", "RUF012", "TRY003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S", "B011", "PT009"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+asyncio_mode = "auto"

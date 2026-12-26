@@ -1,0 +1,35 @@
+[project]
+name = "docintel-types"
+version = "0.1.0"
+description = "DocIntel shared types (Python)"
+requires-python = ">=3.12,<3.13"
+license = { text = "Proprietary" }
+dependencies = ["pydantic>=2.9.0,<3.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3.0,<9.0", "ruff>=0.6.0,<1.0", "mypy>=1.11.0,<2.0"]
+
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+# The project uses PEP 621 [project] above, but Poetry 2.x still needs an
+# explicit package layout for path-dep consumers (api, workers, mcp_server)
+# to find the source at install time.
+packages = [{ include = "docintel_types" }]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501", "B008"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
